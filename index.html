@@ -1,0 +1,333 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b0f19" />
+  <title>Exam Hub</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1 id="app-title">Exam Hub</h1>
+      <p class="credits-text">Gentilmente offerta da Mario (che ha preso spunto da Franci) e Gemini</p>
+    </div>
+    <button id="quick-add-btn" class="icon-btn" title="Gestione Esami" aria-label="Gestione Esami">⚙️</button>
+  </header>
+
+  <main id="app-content">
+    <!-- TAB 1: CALENDARIO & OVERVIEW -->
+    <section id="tab-calendar" class="tab-view active">
+      <div id="hero-countdown" class="hero-card"></div>
+
+      <div class="section-header">
+        <h2>Calendario & Carico</h2>
+        <div class="month-controls">
+          <button id="today-month-btn" class="mini-btn" title="Torna al mese corrente">Oggi</button>
+          <div class="month-nav">
+            <button id="prev-month-btn" class="month-arrow" aria-label="Mese precedente">‹</button>
+            <span id="current-month-label" class="month-label">Dic 2026</span>
+            <button id="next-month-btn" class="month-arrow" aria-label="Mese successivo">›</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="calendar-card">
+        <div class="weekdays-with-emoji">
+          <span class="week-emoji-col" title="Carico settimanale">📊</span>
+          <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>
+        </div>
+        <div id="calendar-grid" class="days-grid-with-emoji"></div>
+        <div id="calendar-legend" class="legend"></div>
+        <div class="legend-sub">
+          <span><i class="dot-sample solid"></i>Pianificato</span>
+          <span><i class="dot-sample faded"></i>Alternativo</span>
+          <span>🌿 Leggero • ⚡ Medio • 🔥 Intenso</span>
+        </div>
+      </div>
+
+      <div id="day-inspector" class="inspector-card hidden"></div>
+
+      <!-- Widget riepilogo settimana corrente + azione rapida -->
+      <div id="home-week-widget" class="week-widget-card hidden"></div>
+
+      <h2 class="sub-title">Prove & Esami Pianificati</h2>
+      <div id="exams-list" class="cards-stack"></div>
+
+      <div id="other-exams-section" class="hidden">
+        <h2 class="sub-title muted-title">Altre Prove Inserite</h2>
+        <div id="other-exams-list" class="cards-stack"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PIANO DI STUDIO -->
+    <section id="tab-study" class="tab-view">
+      <div id="progress-section-label" class="micro-section-label hidden">Avanzamento Totale Programma</div>
+      <div id="progress-overview" class="progress-grid"></div>
+
+      <div class="week-selector-wrap">
+        <div class="filter-pills week-pills" id="week-filters"></div>
+      </div>
+
+      <div id="checklist-container" class="checklist-stack"></div>
+
+      <div id="backlog-container" class="backlog-section hidden"></div>
+    </section>
+
+    <!-- TAB 3: ESAMI, PARZIALI & PROGETTI -->
+    <section id="tab-dates" class="tab-view">
+      <div id="libretto-summary" class="libretto-card hidden"></div>
+
+      <div class="section-header">
+        <h2 class="sub-title" style="margin:0;">Esami, Parziali & Progetti</h2>
+        <div class="btn-row" style="gap:6px;">
+          <button id="btn-new-exam-from-dates" class="btn btn-primary" style="padding:7px 11px; font-size:0.78rem;">+ Nuova</button>
+        </div>
+      </div>
+
+      <div class="week-selector-wrap" style="margin-top:12px;">
+        <div class="filter-pills week-pills" id="dates-subject-filters"></div>
+      </div>
+
+      <div id="all-dates-container" class="cards-stack"></div>
+    </section>
+
+    <!-- TAB 4: GESTIONE & CONDIVISIONE -->
+    <section id="tab-manage" class="tab-view">
+      <!-- Box Condivisione & Dati -->
+      <div class="manage-card">
+        <div class="manage-card-head">
+          <h3>Condivisione & Dati</h3>
+        </div>
+        <p class="manage-desc">Esporta la tua configurazione (materie, prove e piano di studio) per fare un backup o passarla ad altri, oppure importa un file JSON.</p>
+        <div class="btn-row">
+          <button id="btn-export-json" class="btn btn-primary">📤 Esporta / Copia JSON</button>
+          <button id="btn-export-ics" class="btn btn-secondary" title="Scarica file calendario per Google Calendar / Apple">📅 Esporta .ics</button>
+          <button id="btn-toggle-import" class="btn btn-secondary">📥 Importa JSON</button>
+        </div>
+        <div id="import-box" class="import-box hidden">
+          <textarea id="import-textarea" rows="4" placeholder="Incolla qui il codice JSON ricevuto..."></textarea>
+          <div class="btn-row" style="margin-top:8px;">
+            <button id="btn-confirm-import" class="btn btn-ok">Conferma Importazione</button>
+            <label class="btn btn-secondary file-upload-btn">
+              Carica file .json
+              <input type="file" id="import-file-input" accept=".json,application/json" hidden />
+            </label>
+          </div>
+        </div>
+        <div class="btn-row" style="margin-top:10px; padding-top:10px; border-top:1px solid var(--border);">
+          <button id="btn-load-demo" class="btn btn-ghost">Carica esempio demo</button>
+          <button id="btn-clear-all" class="btn btn-danger">Svuota tutto</button>
+        </div>
+      </div>
+
+      <!-- 1. Gestione Materie -->
+      <div class="manage-card" id="card-manage-subjects">
+        <div class="manage-card-head">
+          <h3>1. Materie & Libretto</h3>
+        </div>
+        <form id="form-subject" class="manage-form">
+          <input type="hidden" id="subj-edit-id" />
+          <div class="form-row">
+            <input type="text" id="subj-name" placeholder="Nome materia (es. Analisi Matematica I)" required />
+            <input type="text" id="subj-short" placeholder="Sigla (es. Analisi I)" maxlength="14" required />
+          </div>
+          <div class="form-row">
+            <div class="field-col" style="max-width:110px;">
+              <label>CFU (opz.)</label>
+              <input type="number" id="subj-cfu" min="1" max="30" placeholder="Es. 9" />
+            </div>
+            <div class="field-col">
+              <label>Link Materiali / Drive (opz.)</label>
+              <input type="url" id="subj-link" placeholder="https://drive.google.com/..." />
+            </div>
+          </div>
+          <div class="form-row checks-row">
+            <label class="check-label">
+              <input type="checkbox" id="subj-passed" />
+              <span>Esame già superato</span>
+            </label>
+            <div class="field-col hidden" id="subj-grade-wrap" style="max-width:130px;">
+              <select id="subj-grade">
+                <option value="">Voto (opz.)</option>
+                <option value="30L">30 e Lode</option>
+                <option value="30">30</option>
+                <option value="29">29</option>
+                <option value="28">28</option>
+                <option value="27">27</option>
+                <option value="26">26</option>
+                <option value="25">25</option>
+                <option value="24">24</option>
+                <option value="23">23</option>
+                <option value="22">22</option>
+                <option value="21">21</option>
+                <option value="20">20</option>
+                <option value="19">19</option>
+                <option value="18">18</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-row align-center">
+            <div class="color-picker-group" id="subj-color-presets">
+              <button type="button" class="color-swatch active" data-color="#38bdf8" style="background:#38bdf8"></button>
+              <button type="button" class="color-swatch" data-color="#f59e0b" style="background:#f59e0b"></button>
+              <button type="button" class="color-swatch" data-color="#a855f7" style="background:#a855f7"></button>
+              <button type="button" class="color-swatch" data-color="#10b981" style="background:#10b981"></button>
+              <button type="button" class="color-swatch" data-color="#f43f5e" style="background:#f43f5e"></button>
+              <button type="button" class="color-swatch" data-color="#ec4899" style="background:#ec4899"></button>
+              <input type="color" id="subj-custom-color" value="#38bdf8" title="Colore personalizzato" />
+            </div>
+            <button type="submit" id="btn-save-subj" class="btn btn-primary">Aggiungi</button>
+            <button type="button" id="btn-cancel-subj" class="btn btn-ghost hidden">Annulla</button>
+          </div>
+        </form>
+        <div id="manage-subjects-list" class="manage-list"></div>
+      </div>
+
+      <!-- 2. Gestione Appelli, Parziali & Progetti -->
+      <div class="manage-card" id="card-manage-exams">
+        <div class="manage-card-head">
+          <h3>2. Appelli, Parziali & Progetti</h3>
+        </div>
+        <form id="form-exam" class="manage-form">
+          <input type="hidden" id="exam-edit-id" />
+          <div class="form-row">
+            <select id="exam-subject" required></select>
+            <select id="exam-label" required>
+              <option value="1° Appello">1° Appello</option>
+              <option value="2° Appello">2° Appello</option>
+              <option value="Appello Aggiuntivo">Appello Aggiuntivo</option>
+              <option value="1° Parziale">1° Parziale</option>
+              <option value="2° Parziale">2° Parziale</option>
+              <option value="3° Parziale">3° Parziale</option>
+              <option value="Progetto">Progetto / Consegna</option>
+            </select>
+          </div>
+
+          <!-- Peso percentuale (visibile solo per Parziali e Progetti) -->
+          <div class="form-row hidden" id="exam-weight-row">
+            <div class="field-col">
+              <label>Peso sul voto finale % (opzionale)</label>
+              <div class="weight-input-group">
+                <input type="number" id="exam-weight" min="1" max="100" placeholder="Es. 50" />
+                <button type="button" class="mini-btn weight-preset" data-w="25">25%</button>
+                <button type="button" class="mini-btn weight-preset" data-w="33">33%</button>
+                <button type="button" class="mini-btn weight-preset" data-w="50">50%</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-col">
+              <label>Modalità prova</label>
+              <select id="exam-mode">
+                <option value="scritto_orale">Scritto + Orale</option>
+                <option value="solo_scritto">Solo Scritto / Consegna</option>
+                <option value="solo_orale">Solo Orale / Discussione</option>
+              </select>
+            </div>
+            <div class="field-col">
+              <label>Ora (opzionale)</label>
+              <input type="time" id="exam-time" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-col" id="scritto-date-wrap">
+              <label id="scritto-date-label">Data Scritto</label>
+              <input type="date" id="exam-scritto" required />
+            </div>
+            <div class="field-col" id="orale-date-wrap">
+              <label id="orale-date-label">Data Orale</label>
+              <input type="date" id="exam-orale" />
+            </div>
+          </div>
+
+          <div class="form-row">
+            <div class="field-col">
+              <label>Luogo / Aula (opzionale)</label>
+              <input type="text" id="exam-location" placeholder="Es. Aula A101, Povo 1" />
+            </div>
+            <div class="field-col">
+              <label>Note opzionali</label>
+              <input type="text" id="exam-note" placeholder="Es. Portare calcolatrice" />
+            </div>
+          </div>
+
+          <div class="form-row checks-row">
+            <label class="check-label">
+              <input type="checkbox" id="exam-planned" checked />
+              <span>Prova pianificata (a cui partecipo)</span>
+            </label>
+            <div class="btn-row">
+              <button type="submit" id="btn-save-exam" class="btn btn-primary">Salva Prova</button>
+              <button type="button" id="btn-cancel-exam" class="btn btn-ghost hidden">Annulla</button>
+            </div>
+          </div>
+        </form>
+        <div id="manage-exams-list" class="manage-list"></div>
+      </div>
+
+      <!-- 3. Gestione Piano di Studio -->
+      <div class="manage-card" id="card-manage-topics">
+        <div class="manage-card-head">
+          <h3>3. Piano di Studio</h3>
+        </div>
+        <form id="form-topic" class="manage-form">
+          <input type="hidden" id="topic-edit-id" />
+          <div class="form-row">
+            <select id="topic-subject" required></select>
+            <div class="week-input-group">
+              <button type="button" id="btn-prev-week" class="mini-btn" title="Indietro di 7 giorni">-1 sett.</button>
+              <input type="text" id="topic-week" placeholder="GG/MM - GG/MM" list="existing-weeks-list" required />
+              <button type="button" id="btn-next-week" class="mini-btn" title="Avanti di 7 giorni">+1 sett.</button>
+            </div>
+            <datalist id="existing-weeks-list"></datalist>
+          </div>
+          <textarea id="topic-lines" rows="3" placeholder="Inserisci uno o più argomenti (uno per riga per inserimento multiplo)..." required></textarea>
+          <div class="form-row checks-row">
+            <label class="check-label">
+              <input type="checkbox" id="topic-missing" />
+              <span>Segna come [Materiale mancante]</span>
+            </label>
+            <div class="btn-row">
+              <button type="submit" id="btn-save-topic" class="btn btn-primary">Aggiungi Argomenti</button>
+              <button type="button" id="btn-cancel-topic" class="btn btn-ghost hidden">Annulla</button>
+            </div>
+          </div>
+        </form>
+
+        <div class="manage-filter-bar">
+          <select id="manage-topic-filter">
+            <option value="ALL">Tutte le materie</option>
+          </select>
+        </div>
+        <div id="manage-topics-list" class="manage-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-target="tab-calendar">
+      <span class="nav-icon">📅</span>
+      <span>Calendario</span>
+    </button>
+    <button class="nav-btn" data-target="tab-study">
+      <span class="nav-icon">✓</span>
+      <span>Piano Studio</span>
+    </button>
+    <button class="nav-btn" data-target="tab-dates">
+      <span class="nav-icon">🎓</span>
+      <span>Esami</span>
+    </button>
+    <button class="nav-btn" data-target="tab-manage">
+      <span class="nav-icon">⚙️</span>
+      <span>Gestione</span>
+    </button>
+  </nav>
+
+  <script src="app.js"></script>
+</body>
+</html>
