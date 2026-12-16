@@ -50,6 +50,16 @@ function uid(prefix) {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 }
 
+function getCurrentMondaySundayStr() {
+  const now = new Date();
+  const day = now.getDay();
+  const diffToMon = (day === 0 ? -6 : 1 - day);
+  const mon = new Date(now.getFullYear(), now.getMonth(), now.getDate() + diffToMon);
+  const sun = new Date(mon.getFullYear(), mon.getMonth(), mon.getDate() + 6);
+  const fmt = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  return `${fmt(mon)} - ${fmt(sun)}`;
+}
+
 function normalizeSubject(s) {
   return {
     cfu: null,
@@ -165,11 +175,18 @@ function syncExamFormVisibility() {
 
 function shiftWeekInput(deltaDays) {
   const input = document.getElementById("topic-week");
-  const r = parseWeekRange(input.value.trim());
-  if (!r) {
-    alert("Inserisci prima una settimana nel formato GG/MM - GG/MM (es. 07/12 - 13/12)");
+  const raw = input.value.trim();
+  if (!raw) {
+    input.value = getCurrentMondaySundayStr();
     return;
   }
+  const rangeMatch = raw.match(/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*[\/.-]\s*(\d{1,2})$/);
+  if (!rangeMatch) {
+    alert("I tasti -1/+1 sett. funzionano sul formato GG/MM - GG/MM (es. 14/12 - 20/12).");
+    return;
+  }
+  const r = parseWeekRange(raw);
+  if (!r) return;
   const nextStart = new Date(r.start.getTime() + deltaDays * 86400000);
   const nextEnd = new Date(r.end.getTime() + deltaDays * 86400000);
   const fmt = d => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
@@ -294,6 +311,7 @@ function setupListeners() {
       state.exams.push(payload);
     }
     resetExamForm();
+    document.getElementById("exam-subject").value = subjectId;
     autoPositionCalendar();
     saveState();
     renderAll();
@@ -468,7 +486,12 @@ function parseWeekRange(weekStr) {
   const now = new Date();
   const curYear = now.getFullYear();
   const curMonth = now.getMonth() + 1;
-  const resolveYear = m => (curMonth >= 9 && m < 9) ? curYear + 1 : curYear;
+  // Gestisce l'anno accademico (Settembre -> Agosto) sia prima che dopo Capodanno
+  const resolveYear = m => {
+    if (curMonth >= 9 && m < 9) return curYear + 1;
+    if (curMonth < 9 && m >= 9) return curYear - 1;
+    return curYear;
+  };
 
   // 1. Formato standard GG/MM - GG/MM (tollera anche trattini lunghi o spazi vari)
   const rangeMatch = raw.match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*[\/.-]\s*(\d{1,2})/);
@@ -993,16 +1016,28 @@ function toggleTopic(topicId) {
   renderHomeWeekWidget();
 }
 
-function renderTopicCard(item, showWeekBadge = false) {
+function rescheduleTopicToCurrentWeek(event, topicId) {
+  event.stopPropagation();
+  const item = state.topics.find(t => t.id === topicId);
+  if (!item) return;
+  const weeks = getAllWeeksSorted();
+  const targetWeek = detectCurrentWeek(weeks) || getCurrentMondaySundayStr();
+  item.week = targetWeek === "ALL" ? getCurrentMondaySundayStr() : targetWeek;
+  saveState();
+  renderAll();
+}
+
+function renderTopicCard(item, showWeekBadge = false, allowReschedule = false) {
   return `
     <div class="topic-item ${item.done ? "done" : ""}" onclick="toggleTopic('${item.id}')">
       <div class="checkbox">${item.done ? "✓" : ""}</div>
-      <div>
+      <div class="topic-body">
         ${showWeekBadge ? `<span class="backlog-week-tag">Sett. ${item.week}</span>` : ""}
         ${item.missing ? `<span class="tag-missing">Materiale mancante</span>` : ""}
         ${(showWeekBadge || item.missing) ? "<br>" : ""}
         <span class="topic-text">${item.text}</span>
       </div>
+      ${allowReschedule ? `<button class="mini-btn" onclick="rescheduleTopicToCurrentWeek(event, '${item.id}')" title="Sposta alla settimana corrente">↪ Sposta</button>` : ""}
     </div>
   `;
 }
@@ -1079,7 +1114,7 @@ function renderStudyView() {
             <span class="subject-count ${isAllDone ? "week-done" : ""}">${scopePrefix} ${doneCount}/${filtered.length}${isAllDone ? " ✓" : ""}</span>
           </div>
         </div>
-        ${sortedItems.map(it => renderTopicCard(it, state.activeWeek === "ALL")).join("")}
+        ${sortedItems.map(it => renderTopicCard(it, state.activeWeek === "ALL", false)).join("")}
       </div>
     `;
   });
@@ -1118,7 +1153,7 @@ function renderStudyView() {
             <span>${subj.name}</span>
             <span class="subject-count">${overdue.length} da recuperare</span>
           </div>
-          ${overdue.map(it => renderTopicCard(it, true)).join("")}
+          ${overdue.map(it => renderTopicCard(it, true, true)).join("")}
         </div>
       `;
     });
@@ -1223,6 +1258,7 @@ function exportExamsIcs() {
   const toIcsDate = iso => iso.replace(/-/g, "");
   const nextDayIcs = iso => {
     const d = parseAnyDate(iso);
+    if (!d) return "";
     d.setDate(d.getDate() + 1);
     return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
   };
@@ -1297,6 +1333,11 @@ function renderManageTab() {
     : `<option value="">-- Crea prima una materia --</option>`;
   document.getElementById("exam-subject").innerHTML = subjOptions;
   document.getElementById("topic-subject").innerHTML = subjOptions;
+
+  const weekInput = document.getElementById("topic-week");
+  if (weekInput && !weekInput.value && !document.getElementById("topic-edit-id").value) {
+    weekInput.value = getCurrentMondaySundayStr();
+  }
 
   const filterSelect = document.getElementById("manage-topic-filter");
   const currentFilter = filterSelect.value || "ALL";
@@ -1466,6 +1507,7 @@ function editTopic(id) {
 function resetTopicForm() {
   document.getElementById("form-topic").reset();
   document.getElementById("topic-edit-id").value = "";
+  document.getElementById("topic-week").value = getCurrentMondaySundayStr();
   document.getElementById("btn-save-topic").textContent = "Aggiungi Argomenti";
   document.getElementById("btn-cancel-topic").classList.add("hidden");
 }
