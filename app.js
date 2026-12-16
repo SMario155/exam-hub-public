@@ -464,19 +464,56 @@ function autoPositionCalendar() {
 }
 
 function parseWeekRange(weekStr) {
-  const match = String(weekStr || "").match(/^(\d{1,2})\/(\d{1,2})\s*-\s*(\d{1,2})\/(\d{1,2})$/);
-  if (!match) return null;
-  const [, d1, m1, d2, m2] = match.map(Number);
+  const raw = String(weekStr || "").trim();
   const now = new Date();
   const curYear = now.getFullYear();
   const curMonth = now.getMonth() + 1;
-  const baseYear = (curMonth >= 9 && m1 < 9) ? curYear + 1 : curYear;
-  const y1 = baseYear;
-  const y2 = m2 < m1 ? baseYear + 1 : baseYear;
-  return {
-    start: new Date(y1, m1 - 1, d1, 0, 0, 0),
-    end: new Date(y2, m2 - 1, d2, 23, 59, 59)
-  };
+  const resolveYear = m => (curMonth >= 9 && m < 9) ? curYear + 1 : curYear;
+
+  // 1. Formato standard GG/MM - GG/MM (tollera anche trattini lunghi o spazi vari)
+  const rangeMatch = raw.match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*[\/.-]\s*(\d{1,2})/);
+  if (rangeMatch) {
+    const [, d1, m1, d2, m2] = rangeMatch.map(Number);
+    const y1 = resolveYear(m1);
+    const y2 = m2 < m1 ? y1 + 1 : y1;
+    return {
+      start: new Date(y1, m1 - 1, d1, 0, 0, 0),
+      end: new Date(y2, m2 - 1, d2, 23, 59, 59)
+    };
+  }
+
+  // 2. Singola data GG/MM (assume blocco di 7 giorni)
+  const singleMatch = raw.match(/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})$/);
+  if (singleMatch) {
+    const [, d1, m1] = singleMatch.map(Number);
+    const y1 = resolveYear(m1);
+    return {
+      start: new Date(y1, m1 - 1, d1, 0, 0, 0),
+      end: new Date(y1, m1 - 1, d1 + 6, 23, 59, 59)
+    };
+  }
+
+  // 3. Testo libero con nome del mese (es. "Gennaio", "1° sett. Gennaio", "Febbraio")
+  const monthsMap = [
+    [/gen/i, 1], [/feb/i, 2], [/mar/i, 3], [/apr/i, 4],
+    [/mag/i, 5], [/giu/i, 6], [/lug/i, 7], [/ago/i, 8],
+    [/set/i, 9], [/ott/i, 10], [/nov/i, 11], [/dic/i, 12]
+  ];
+  for (const [regex, m] of monthsMap) {
+    if (regex.test(raw)) {
+      const y = resolveYear(m);
+      const weekNumMatch = raw.match(/(\d)/);
+      const wIdx = weekNumMatch ? Math.max(0, Math.min(3, Number(weekNumMatch[1]) - 1)) : 0;
+      const startDay = weekNumMatch ? (1 + wIdx * 7) : 1;
+      const endDay = weekNumMatch ? Math.min(28, startDay + 6) : new Date(y, m, 0).getDate();
+      return {
+        start: new Date(y, m - 1, startDay, 0, 0, 0),
+        end: new Date(y, m - 1, endDay, 23, 59, 59)
+      };
+    }
+  }
+
+  return null;
 }
 
 function findStudyWeekForDate(dateObj) {
@@ -922,8 +959,10 @@ function getAllWeeksSorted() {
   return Array.from(weekSet).sort((a, b) => {
     const ra = parseWeekRange(a);
     const rb = parseWeekRange(b);
-    if (!ra || !rb) return a.localeCompare(b);
-    return ra.start - rb.start;
+    if (ra && rb) return ra.start - rb.start;
+    if (ra && !rb) return -1;
+    if (!ra && rb) return 1;
+    return a.localeCompare(b);
   });
 }
 
@@ -1022,7 +1061,6 @@ function renderStudyView() {
     if (!filtered.length) return;
     totalItemsInWeek += filtered.length;
 
-    // Ordina mettendo prima gli argomenti da fare e in fondo quelli completati
     const sortedItems = [...filtered].sort((a, b) => Number(a.done) - Number(b.done));
     const doneCount = filtered.filter(it => it.done).length;
     const isAllDone = doneCount === filtered.length;
@@ -1050,21 +1088,26 @@ function renderStudyView() {
     ? mainHtml
     : `<div class="empty-week-box">Nessun argomento pianificato per questa settimana.</div>`;
 
-  // Sezione Arretrati
+  // Sezione Arretrati: solo settimane realmente già concluse prima di oggi
   if (state.activeWeek === "ALL") {
     backlogEl.classList.add("hidden");
     return;
   }
 
-  const activeIdx = weeks.indexOf(state.activeWeek);
-  const previousWeeks = activeIdx > 0 ? new Set(weeks.slice(0, activeIdx)) : new Set();
+  const todayStart = new Date();
+  todayStart.setHours(0, 0, 0, 0);
+  const pastWeeks = new Set(weeks.filter(w => {
+    const r = parseWeekRange(w);
+    return r && r.end < todayStart;
+  }));
+
   let backlogHtml = "";
   let backlogCount = 0;
 
-  if (previousWeeks.size > 0) {
+  if (pastWeeks.size > 0) {
     state.subjects.filter(s => !s.passed).forEach(subj => {
       const overdue = state.topics.filter(
-        it => it.subjectId === subj.id && !it.done && previousWeeks.has(it.week)
+        it => it.subjectId === subj.id && !it.done && pastWeeks.has(it.week)
       );
       if (!overdue.length) return;
       backlogCount += overdue.length;

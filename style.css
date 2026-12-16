@@ -546,10 +546,11 @@ main { padding: 16px; max-width: 600px; margin: 0 auto; }
 
 .manage-form { display: flex; flex-direction: column; gap: 10px; }
 .form-row { display: flex; gap: 8px; flex-wrap: wrap; }
-.form-row > input, .form-row > select, .field-col, .week-input-group { flex: 1; min-width: 130px; }
-.week-input-group, .weight-input-group { display: flex; gap: 5px; align-items: stretch; }
-.week-input-group input { flex: 1; min-width: 110px; text-align: center; }
-.weight-input-group input { flex: 1; }
+.form-row > input, .form-row > select, .field-col, .week-input-group { flex: 1; min-width: 120px; }
+.week-input-group, .weight-input-group { display: flex; gap: 4px; align-items: stretch; min-width: 0; }
+.week-input-group input { flex: 1; min-width: 0; width: 100%; text-align: center; padding: 9px 6px; font-size: 0.8rem; }
+.week-input-group .mini-btn { padding: 4px 6px; font-size: 0.7rem; flex-shrink: 0; }
+.weight-input-group input { flex: 1; min-width: 0; }
 .field-col { display: flex; flex-direction: column; gap: 4px; }
 .field-col label { font-size: 0.72rem; color: var(--muted); }
 .align-center { align-items: center; }
