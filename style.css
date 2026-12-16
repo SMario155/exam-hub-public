@@ -427,6 +427,12 @@ main { padding: 16px; max-width: 600px; margin: 0 auto; }
 .pill.active { background: var(--surface-2); color: var(--text); border-color: rgba(255,255,255,0.25); }
 .pill.current-week { border-color: rgba(56, 189, 248, 0.5); }
 
+.study-toolbar {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 8px;
+}
+
 .subject-block { margin-bottom: 16px; }
 .subject-header {
   display: flex;

@@ -71,6 +71,13 @@
         <div class="filter-pills week-pills" id="week-filters"></div>
       </div>
 
+      <div class="study-toolbar" id="study-toolbar">
+        <label class="check-label">
+          <input type="checkbox" id="toggle-hide-done" />
+          <span>Nascondi già completati</span>
+        </label>
+      </div>
+
       <div id="checklist-container" class="checklist-stack"></div>
 
       <div id="backlog-container" class="backlog-section hidden"></div>
@@ -81,7 +88,7 @@
       <div id="libretto-summary" class="libretto-card hidden"></div>
 
       <div class="section-header">
-        <h2 class="sub-title" style="margin:0;">Esami, Parziali & Progetti</h2>
+        <h2 class="sub-title" style="margin:0;">Esami, Moduli & Progetti</h2>
         <div class="btn-row" style="gap:6px;">
           <button id="btn-new-exam-from-dates" class="btn btn-primary" style="padding:7px 11px; font-size:0.78rem;">+ Nuova</button>
         </div>
@@ -147,11 +154,11 @@
           <div class="form-row checks-row">
             <label class="check-label">
               <input type="checkbox" id="subj-passed" />
-              <span>Esame già superato</span>
+              <span>Esame verbalizzato / superato</span>
             </label>
-            <div class="field-col hidden" id="subj-grade-wrap" style="max-width:130px;">
+            <div class="field-col hidden" id="subj-grade-wrap" style="max-width:140px;">
               <select id="subj-grade">
-                <option value="">Voto (opz.)</option>
+                <option value="">Idoneità / No voto</option>
                 <option value="30L">30 e Lode</option>
                 <option value="30">30</option>
                 <option value="29">29</option>
@@ -186,10 +193,10 @@
         <div id="manage-subjects-list" class="manage-list"></div>
       </div>
 
-      <!-- 2. Gestione Appelli, Parziali & Progetti -->
+      <!-- 2. Gestione Appelli, Moduli, Parziali & Progetti -->
       <div class="manage-card" id="card-manage-exams">
         <div class="manage-card-head">
-          <h3>2. Appelli, Parziali & Progetti</h3>
+          <h3>2. Appelli, Moduli & Progetti</h3>
         </div>
         <form id="form-exam" class="manage-form">
           <input type="hidden" id="exam-edit-id" />
@@ -199,6 +206,7 @@
               <option value="1° Appello">1° Appello</option>
               <option value="2° Appello">2° Appello</option>
               <option value="Appello Aggiuntivo">Appello Aggiuntivo</option>
+              <option value="Modulo / Prova">Modulo / Prova Intermedia</option>
               <option value="1° Parziale">1° Parziale</option>
               <option value="2° Parziale">2° Parziale</option>
               <option value="3° Parziale">3° Parziale</option>
@@ -206,14 +214,16 @@
             </select>
           </div>
 
-          <!-- Peso percentuale (visibile solo per Parziali e Progetti) -->
-          <div class="form-row hidden" id="exam-weight-row">
+          <div class="form-row">
             <div class="field-col">
-              <label>Peso sul voto finale % (opzionale)</label>
+              <label>Parte / Modulo (opzionale)</label>
+              <input type="text" id="exam-module" placeholder="Es. Meccanica, Modulo A, Lab..." />
+            </div>
+            <div class="field-col">
+              <label>Peso % (opzionale, anche decimali)</label>
               <div class="weight-input-group">
-                <input type="number" id="exam-weight" min="1" max="100" placeholder="Es. 50" />
-                <button type="button" class="mini-btn weight-preset" data-w="25">25%</button>
-                <button type="button" class="mini-btn weight-preset" data-w="33">33%</button>
+                <input type="number" id="exam-weight" min="0" max="100" step="any" placeholder="Es. 50" />
+                <button type="button" class="mini-btn weight-preset" data-w="33.3">33%</button>
                 <button type="button" class="mini-btn weight-preset" data-w="50">50%</button>
               </div>
             </div>
@@ -252,7 +262,7 @@
             </div>
             <div class="field-col">
               <label>Note opzionali</label>
-              <input type="text" id="exam-note" placeholder="Es. Portare calcolatrice" />
+              <input type="text" id="exam-note" placeholder="Es. Orale facoltativo / porta calcolatrice" />
             </div>
           </div>
 

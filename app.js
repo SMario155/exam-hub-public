@@ -2,13 +2,14 @@ const STORAGE_KEY = "unitn_exam_hub_public_v1";
 
 let state = {
   subjects: [], // { id, name, short, color, cfu, link, passed, grade }
-  exams: [],    // { id, subjectId, label, weight, mode, scritto, orale, time, location, planned, note }
+  exams: [],    // { id, subjectId, label, module, weight, mode, scritto, orale, time, location, planned, note, result }
   topics: [],   // { id, subjectId, week, text, missing, done }
   calYear: new Date().getFullYear(),
   calMonth: new Date().getMonth(),
   activeWeek: null,
   selectedCalDate: null,
-  datesSubjectFilter: "ALL"
+  datesSubjectFilter: "ALL",
+  hideDoneTopics: false
 };
 
 const DEMO_DATA = {
@@ -19,11 +20,11 @@ const DEMO_DATA = {
     { id: "sub_prog", name: "Programmazione Scientifica", short: "Prog. Sci.", color: "#10b981", cfu: 6, link: "", passed: false, grade: "" }
   ],
   exams: [
-    { id: "ex_p1", subjectId: "sub_ana", label: "1° Parziale", weight: 50, mode: "solo_scritto", scritto: "2026-12-18", orale: "", time: "10:00", location: "Aula Magna", planned: true, note: "Limiti, continuità e derivate" },
-    { id: "ex_1", subjectId: "sub_geo", label: "1° Appello", weight: null, mode: "scritto_orale", scritto: "2027-01-12", orale: "2027-01-19", time: "09:00", location: "Aula A101", planned: true, note: "" },
-    { id: "ex_2", subjectId: "sub_fis", label: "1° Appello", weight: null, mode: "solo_scritto", scritto: "2027-01-22", orale: "", time: "14:30", location: "Aula Magna", planned: true, note: "Portare calcolatrice scientifica" },
-    { id: "ex_proj", subjectId: "sub_prog", label: "Progetto", weight: 40, mode: "solo_orale", scritto: "", orale: "2027-01-28", time: "15:00", location: "Lab Informatico", planned: true, note: "Consegna repository + discussione codice" },
-    { id: "ex_3", subjectId: "sub_ana", label: "1° Appello", weight: null, mode: "scritto_orale", scritto: "2027-02-03", orale: "2027-02-10", time: "09:30", location: "Aule B101-B102", planned: false, note: "Appello intero alternativo ai parziali" }
+    { id: "ex_p1", subjectId: "sub_ana", label: "1° Parziale", module: "", weight: 50, mode: "solo_scritto", scritto: "2026-12-18", orale: "", time: "10:00", location: "Aula Magna", planned: true, note: "Limiti, continuità e derivate", result: "" },
+    { id: "ex_1", subjectId: "sub_geo", label: "1° Appello", module: "", weight: null, mode: "scritto_orale", scritto: "2027-01-12", orale: "2027-01-20", time: "09:00", location: "Aula A101", planned: true, note: "", result: "" },
+    { id: "ex_2", subjectId: "sub_fis", label: "1° Appello", module: "Meccanica", weight: null, mode: "solo_scritto", scritto: "2027-01-19", orale: "", time: "14:30", location: "Aula Magna", planned: true, note: "Portare calcolatrice scientifica", result: "" },
+    { id: "ex_proj", subjectId: "sub_prog", label: "Progetto", module: "", weight: 40, mode: "solo_orale", scritto: "", orale: "2027-01-28", time: "15:00", location: "Lab Informatico", planned: true, note: "Consegna repository + discussione codice", result: "" },
+    { id: "ex_3", subjectId: "sub_ana", label: "2° Appello", module: "", weight: null, mode: "scritto_orale", scritto: "2027-02-08", orale: "2027-02-22", time: "09:30", location: "Aule B101-B102", planned: true, note: "", result: "" }
   ],
   topics: [
     { id: "top_1", subjectId: "sub_geo", week: "07/12 - 13/12", text: "Spazi vettoriali, basi e dimensione", missing: false, done: true },
@@ -76,7 +77,9 @@ function normalizeExam(ex) {
     mode = ex.soloScritto ? "solo_scritto" : "scritto_orale";
   }
   return {
+    module: "",
     weight: null,
+    result: "",
     ...ex,
     mode,
     scritto: mode === "solo_orale" ? "" : (ex.scritto || ""),
@@ -89,9 +92,13 @@ function getPrimaryExamDate(ex) {
   return ex.scritto || ex.orale || "";
 }
 
+function formatExamTitleBadge(ex) {
+  return ex.module ? `${ex.label} (${ex.module})` : ex.label;
+}
+
 function isPartialOrProject(label) {
   const l = String(label || "").toLowerCase();
-  return l.includes("parziale") || l.includes("progetto");
+  return l.includes("parziale") || l.includes("progetto") || l.includes("modulo");
 }
 
 function loadState() {
@@ -132,13 +139,6 @@ function switchTab(targetId) {
 
 function syncExamFormVisibility() {
   const label = document.getElementById("exam-label").value;
-  const weightRow = document.getElementById("exam-weight-row");
-  if (isPartialOrProject(label)) {
-    weightRow.classList.remove("hidden");
-  } else {
-    weightRow.classList.add("hidden");
-  }
-
   const isProj = label.toLowerCase().includes("progetto");
   document.getElementById("scritto-date-label").textContent = isProj ? "Scadenza Consegna" : "Data Scritto";
   document.getElementById("orale-date-label").textContent = isProj ? "Data Discussione / Orale" : "Data Orale";
@@ -217,6 +217,12 @@ function setupListeners() {
     renderCalendar();
   });
 
+  // Toggle Nascondi completati nel Piano di Studio
+  document.getElementById("toggle-hide-done")?.addEventListener("change", e => {
+    state.hideDoneTopics = e.target.checked;
+    renderStudyView();
+  });
+
   document.getElementById("btn-new-exam-from-dates")?.addEventListener("click", () => {
     if (!state.subjects.length) {
       alert("Crea prima almeno una materia nella sezione 1!");
@@ -285,14 +291,15 @@ function setupListeners() {
     });
   });
 
-  // Form Prova / Appello / Parziale / Progetto
+  // Form Prova / Appello / Modulo / Parziale / Progetto
   document.getElementById("form-exam")?.addEventListener("submit", e => {
     e.preventDefault();
     const editId = document.getElementById("exam-edit-id").value;
     const subjectId = document.getElementById("exam-subject").value;
     const label = document.getElementById("exam-label").value;
+    const module = document.getElementById("exam-module").value.trim();
     const rawWeight = document.getElementById("exam-weight").value;
-    const weight = (isPartialOrProject(label) && rawWeight) ? Number(rawWeight) : null;
+    const weight = (rawWeight !== "" && !isNaN(Number(rawWeight)) && Number(rawWeight) > 0) ? Number(rawWeight) : null;
     const mode = document.getElementById("exam-mode").value;
     const scritto = mode === "solo_orale" ? "" : document.getElementById("exam-scritto").value;
     const orale = mode === "solo_scritto" ? "" : document.getElementById("exam-orale").value;
@@ -302,7 +309,8 @@ function setupListeners() {
     const note = document.getElementById("exam-note").value.trim();
 
     if (!subjectId || (!scritto && !orale)) return;
-    const payload = { id: editId || uid("ex"), subjectId, label, weight, mode, scritto, orale, time, location, planned, note };
+    const existingResult = editId ? (state.exams.find(x => x.id === editId)?.result || "") : "";
+    const payload = { id: editId || uid("ex"), subjectId, label, module, weight, mode, scritto, orale, time, location, planned, note, result: existingResult };
 
     if (editId) {
       const idx = state.exams.findIndex(ex => ex.id === editId);
@@ -486,14 +494,12 @@ function parseWeekRange(weekStr) {
   const now = new Date();
   const curYear = now.getFullYear();
   const curMonth = now.getMonth() + 1;
-  // Gestisce l'anno accademico (Settembre -> Agosto) sia prima che dopo Capodanno
   const resolveYear = m => {
     if (curMonth >= 9 && m < 9) return curYear + 1;
     if (curMonth < 9 && m >= 9) return curYear - 1;
     return curYear;
   };
 
-  // 1. Formato standard GG/MM - GG/MM (tollera anche trattini lunghi o spazi vari)
   const rangeMatch = raw.match(/(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[-–—]\s*(\d{1,2})\s*[\/.-]\s*(\d{1,2})/);
   if (rangeMatch) {
     const [, d1, m1, d2, m2] = rangeMatch.map(Number);
@@ -505,7 +511,6 @@ function parseWeekRange(weekStr) {
     };
   }
 
-  // 2. Singola data GG/MM (assume blocco di 7 giorni)
   const singleMatch = raw.match(/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})$/);
   if (singleMatch) {
     const [, d1, m1] = singleMatch.map(Number);
@@ -516,7 +521,6 @@ function parseWeekRange(weekStr) {
     };
   }
 
-  // 3. Testo libero con nome del mese (es. "Gennaio", "1° sett. Gennaio", "Febbraio")
   const monthsMap = [
     [/gen/i, 1], [/feb/i, 2], [/mar/i, 3], [/apr/i, 4],
     [/mag/i, 5], [/giu/i, 6], [/lug/i, 7], [/ago/i, 8],
@@ -566,17 +570,19 @@ function renderExamCardHtml(ex, { showQuickPlanBtn = false, showInteractiveActio
   const s = getSubject(ex.subjectId);
   const primaryDate = getPrimaryExamDate(ex);
   const left = daysUntil(primaryDate);
-  const leftBadge = s.passed ? "Superato" : (left >= 0 ? `-${left} gg` : "Passato");
+  const leftBadge = s.passed ? "Superato" : (left === 0 ? "OGGI" : (left > 0 ? `-${left} gg` : "Passato"));
   const logistics = formatLogistics(ex);
+  const titleBadge = formatExamTitleBadge(ex);
 
   return `
     <div class="exam-card ${ex.planned && !s.passed ? "" : "unplanned-card"}" style="--subj-color:${s.color}">
       <div class="exam-top">
         <span class="exam-name">${s.name}</span>
         <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap; justify-content:flex-end;">
+          ${ex.result ? `<span class="badge passed-subj">Esito: ${ex.result}</span>` : ""}
           ${ex.weight ? `<span class="badge weight">Peso ${ex.weight}%</span>` : ""}
           ${showQuickPlanBtn && !s.passed ? `<button class="mini-btn ok" onclick="toggleExamPlanned('${ex.id}')">+ Pianifica</button>` : ""}
-          <span class="badge ${s.passed ? "passed-subj" : ""}">${ex.label} • ${leftBadge}</span>
+          <span class="badge ${s.passed || left === 0 ? "passed-subj" : ""}">${titleBadge} • ${leftBadge}</span>
         </div>
       </div>
       <div class="exam-dates">
@@ -586,8 +592,11 @@ function renderExamCardHtml(ex, { showQuickPlanBtn = false, showInteractiveActio
       ${ex.note ? `<div class="exam-note">${ex.note}</div>` : ""}
       ${showInteractiveActions ? `
         <div class="exam-card-actions">
+          <button class="mini-btn ${ex.result ? "ok" : ""}" onclick="promptExamResult('${ex.id}')">
+            ${ex.result ? `✏️ Esito: ${ex.result}` : "📝 Esito Prova"}
+          </button>
           <button class="mini-btn ${s.passed ? "ok" : ""}" onclick="promptSubjectGrade('${s.id}')">
-            ${s.passed ? `✓ Voto: ${s.grade || "Superato"}` : "🎓 Inserisci Voto"}
+            ${s.passed ? `✓ Voto Esame: ${s.grade || "Idoneo"}` : "🎓 Verbalizza"}
           </button>
           ${!s.passed ? `
             <button class="mini-btn ${ex.planned ? "ok" : ""}" onclick="toggleExamPlanned('${ex.id}')">
@@ -622,7 +631,7 @@ function renderHeroAndExams() {
     heroEl.style.setProperty("--accent", "#38bdf8");
     heroEl.innerHTML = `
       <div class="hero-title">Nessuna prova pianificata</div>
-      <div class="hero-sub" style="margin-top:6px;">Aggiungi o seleziona appelli, parziali o progetti dalla scheda <strong>Gestione</strong>, da <strong>Esami</strong> o cliccando sul calendario.</div>
+      <div class="hero-sub" style="margin-top:6px;">Aggiungi o seleziona appelli, moduli o progetti dalla scheda <strong>Gestione</strong>, da <strong>Esami</strong> o cliccando sul calendario.</div>
       <div style="margin-top:14px;">
         <button class="btn btn-primary" onclick="switchTab('tab-manage')">⚙️ Configura Esami</button>
       </div>
@@ -635,19 +644,20 @@ function renderHeroAndExams() {
     const dLeft = Math.max(0, daysUntil(nextDate));
     const weeks = Math.floor(dLeft / 7);
     const remDays = dLeft % 7;
-    const breakdown = weeks > 0 ? `${weeks} sett. e ${remDays} gg` : `${dLeft} giorni`;
+    const breakdown = dLeft === 0 ? "Oggi!" : (weeks > 0 ? `${weeks} sett. e ${remDays} gg` : `${dLeft} giorni`);
     const logistics = formatLogistics(next);
     const isProj = String(next.label || "").toLowerCase().includes("progetto");
     const provaTypeLabel = isProj
       ? "Prossimo Progetto"
       : (next.mode === "solo_orale" ? "Prossimo Orale" : "Prossimo Scritto");
+    const titleBadge = formatExamTitleBadge(next);
     const weightBadge = next.weight ? ` • Peso ${next.weight}%` : "";
 
     heroEl.style.setProperty("--accent", subj.color);
     heroEl.innerHTML = `
       <div class="hero-top">
         <div>
-          <span class="hero-badge">${provaTypeLabel} • ${next.label}${weightBadge}</span>
+          <span class="hero-badge">${provaTypeLabel} • ${titleBadge}${weightBadge}</span>
           <div class="hero-title">${subj.name}</div>
           <div class="hero-sub">Data: <strong>${formatItDate(nextDate)}</strong></div>
           ${logistics ? `<div class="hero-meta-line">${logistics}</div>` : ""}
@@ -722,13 +732,28 @@ function toggleExamPlanned(id) {
   renderAll();
 }
 
+function promptExamResult(examId) {
+  const ex = state.exams.find(x => x.id === examId);
+  if (!ex) return;
+  const s = getSubject(ex.subjectId);
+  const titleBadge = formatExamTitleBadge(ex);
+  const input = prompt(
+    `Inserisci voto o esito per ${s.short} (${titleBadge}) — es. 16, 27, 30L, Ammesso (lascia vuoto per rimuovere):`,
+    ex.result || ""
+  );
+  if (input === null) return;
+  ex.result = input.trim();
+  saveState();
+  renderAll();
+}
+
 function promptSubjectGrade(subjectId) {
   const s = state.subjects.find(x => x.id === subjectId);
   if (!s) return;
 
   const msg = s.passed
-    ? `Modifica voto per ${s.name} (18-30 o 30L), oppure scrivi "no" per rimetterlo tra gli esami da dare:`
-    : `Inserisci il voto ottenuto per ${s.name} (es. 28 o 30L) oppure lascia vuoto per segnare solo "Superato":`;
+    ? `Modifica voto verbalizzato per ${s.name} (18-30 o 30L), lascia vuoto per "Idoneo", oppure scrivi "no" per rimetterlo da dare:`
+    : `Inserisci il voto finale verbalizzato per ${s.name} (18-30 o 30L) oppure lascia vuoto per segnare "Idoneo / Superato":`;
 
   const input = prompt(msg, s.grade || "");
   if (input === null) return;
@@ -739,7 +764,7 @@ function promptSubjectGrade(subjectId) {
     s.grade = "";
   } else {
     if (val !== "" && val !== "30L" && (isNaN(Number(val)) || Number(val) < 18 || Number(val) > 30)) {
-      alert("Inserisci un voto valido tra 18 e 30, oppure 30L.");
+      alert("Per il voto verbalizzato inserisci un valore tra 18 e 30, 30L, oppure lascia vuoto per Idoneità. (Per parziali sotto al 18 usa il tasto 'Esito Prova').");
       return;
     }
     s.passed = true;
@@ -771,6 +796,7 @@ function renderCalendar() {
     if (s.passed) return;
     const isPartialOrProj = isPartialOrProject(ex.label);
     const weightTxt = ex.weight ? ` [${ex.weight}%]` : "";
+    const titleBadge = formatExamTitleBadge(ex);
 
     if (ex.scritto && ex.mode !== "solo_orale") {
       eventsMap[ex.scritto] = eventsMap[ex.scritto] || [];
@@ -779,7 +805,7 @@ function renderCalendar() {
         color: s.color,
         planned: ex.planned,
         isPartialOrProj,
-        label: `${ex.label}${weightTxt} ${s.name}${ex.time ? ` • ${ex.time}` : ""}`
+        label: `${titleBadge}${weightTxt} ${s.name}${ex.time ? ` • ${ex.time}` : ""}`
       });
     }
     if (ex.orale && ex.mode !== "solo_scritto") {
@@ -789,7 +815,7 @@ function renderCalendar() {
         color: s.color,
         planned: ex.planned,
         isPartialOrProj,
-        label: `Orale/Disc. ${ex.label}${weightTxt} ${s.name}${ex.mode === "solo_orale" && ex.time ? ` • ${ex.time}` : ""}`
+        label: `Orale/Disc. ${titleBadge}${weightTxt} ${s.name}${ex.mode === "solo_orale" && ex.time ? ` • ${ex.time}` : ""}`
       });
     }
   });
@@ -823,7 +849,7 @@ function renderCalendar() {
     let weekTooltip = "Nessun blocco di studio";
     if (hasPartialInRow) {
       weekEmoji = "📝";
-      weekTooltip = "Settimana con Parziale/Progetto";
+      weekTooltip = "Settimana con Modulo/Parziale/Progetto";
     } else if (pendingCount >= 5) {
       weekEmoji = "🔥";
       weekTooltip = `Carico intenso: ${pendingCount} argomenti da fare`;
@@ -1044,11 +1070,13 @@ function renderTopicCard(item, showWeekBadge = false, allowReschedule = false) {
 
 function renderStudyView() {
   const filtersEl = document.getElementById("week-filters");
+  const toolbarEl = document.getElementById("study-toolbar");
   const container = document.getElementById("checklist-container");
   const backlogEl = document.getElementById("backlog-container");
 
   if (!state.topics.length) {
     filtersEl.innerHTML = "";
+    toolbarEl?.classList.add("hidden");
     backlogEl.classList.add("hidden");
     container.innerHTML = `
       <div class="empty-state-box">
@@ -1060,6 +1088,7 @@ function renderStudyView() {
     return;
   }
 
+  toolbarEl?.classList.remove("hidden");
   const weeks = getAllWeeksSorted();
   const currentWeek = detectCurrentWeek(weeks);
   if (!state.activeWeek || (state.activeWeek !== "ALL" && !weeks.includes(state.activeWeek))) {
@@ -1096,10 +1125,13 @@ function renderStudyView() {
     if (!filtered.length) return;
     totalItemsInWeek += filtered.length;
 
-    const sortedItems = [...filtered].sort((a, b) => Number(a.done) - Number(b.done));
+    const visibleItems = state.hideDoneTopics ? filtered.filter(it => !it.done) : filtered;
+    const sortedItems = [...visibleItems].sort((a, b) => Number(a.done) - Number(b.done));
     const doneCount = filtered.filter(it => it.done).length;
     const isAllDone = doneCount === filtered.length;
     const scopePrefix = state.activeWeek === "ALL" ? "Tot." : "Sett.";
+
+    if (state.hideDoneTopics && !sortedItems.length) return;
 
     const linkBtnHtml = subj.link
       ? `<a href="${subj.link}" target="_blank" rel="noopener" class="material-link-btn" onclick="event.stopPropagation()">🔗 Materiali</a>`
@@ -1119,9 +1151,9 @@ function renderStudyView() {
     `;
   });
 
-  container.innerHTML = totalItemsInWeek > 0
+  container.innerHTML = mainHtml
     ? mainHtml
-    : `<div class="empty-week-box">Nessun argomento pianificato per questa settimana.</div>`;
+    : `<div class="empty-week-box">${totalItemsInWeek > 0 ? "Tutti gli argomenti di questa selezione sono completati! 🎉" : "Nessun argomento pianificato per questa settimana."}</div>`;
 
   // Sezione Arretrati: solo settimane realmente già concluse prima di oggi
   if (state.activeWeek === "ALL") {
@@ -1300,18 +1332,19 @@ function exportExamsIcs() {
 
   activeExams.forEach(ex => {
     const s = getSubject(ex.subjectId);
+    const titleBadge = formatExamTitleBadge(ex);
     const weightTxt = ex.weight ? ` (Peso ${ex.weight}%)` : "";
     const statusTxt = ex.planned ? "Prova pianificata" : "Appello alternativo";
     const desc = [statusTxt, ex.note].filter(Boolean).join(" - ");
 
     if (ex.scritto && ex.mode !== "solo_orale") {
       const prefix = String(ex.label).toLowerCase().includes("progetto") ? "Consegna" : "Scritto";
-      addEvent(`${ex.id}-scr`, ex.scritto, ex.time, `${prefix} ${s.name} — ${ex.label}${weightTxt}`, ex.location, desc);
+      addEvent(`${ex.id}-scr`, ex.scritto, ex.time, `${prefix} ${s.name} — ${titleBadge}${weightTxt}`, ex.location, desc);
     }
     if (ex.orale && ex.mode !== "solo_scritto") {
       const prefix = String(ex.label).toLowerCase().includes("progetto") ? "Discussione" : "Orale";
       const timeToUse = ex.mode === "solo_orale" ? ex.time : "";
-      addEvent(`${ex.id}-ora`, ex.orale, timeToUse, `${prefix} ${s.name} — ${ex.label}${weightTxt}`, ex.location, desc);
+      addEvent(`${ex.id}-ora`, ex.orale, timeToUse, `${prefix} ${s.name} — ${titleBadge}${weightTxt}`, ex.location, desc);
     }
   });
 
@@ -1355,7 +1388,7 @@ function renderManageTab() {
         <span class="manage-item-text">
           <strong>${s.name}</strong> (${s.short})
           ${s.cfu ? `<span style="color:var(--muted);"> • ${s.cfu} CFU</span>` : ""}
-          ${s.passed ? `<span class="badge passed-subj" style="margin-left:4px;">✓ ${s.grade || "Superato"}</span>` : ""}
+          ${s.passed ? `<span class="badge passed-subj" style="margin-left:4px;">✓ ${s.grade || "Idoneo"}</span>` : ""}
         </span>
       </div>
       <div class="manage-actions">
@@ -1368,6 +1401,7 @@ function renderManageTab() {
   document.getElementById("manage-exams-list").innerHTML = state.exams.map(ex => {
     const s = getSubject(ex.subjectId);
     const mainDate = getPrimaryExamDate(ex);
+    const titleBadge = formatExamTitleBadge(ex);
     const weightTxt = ex.weight ? ` (${ex.weight}%)` : "";
     const extra = [ex.time, ex.location].filter(Boolean).join(" • ");
     return `
@@ -1375,7 +1409,7 @@ function renderManageTab() {
         <div class="manage-item-info">
           <i class="dot ${ex.planned ? "" : "unplanned"}" style="background:${s.color}; width:10px; height:10px; flex-shrink:0;"></i>
           <span class="manage-item-text">
-            <strong>${s.short}</strong> • ${ex.label}${weightTxt} (${formatItDate(mainDate)})
+            <strong>${s.short}</strong> • ${titleBadge}${weightTxt} (${formatItDate(mainDate)})
             ${extra ? `<span style="color:var(--muted);"> — ${extra}</span>` : ""}
           </span>
         </div>
@@ -1383,6 +1417,7 @@ function renderManageTab() {
           <button class="mini-btn ${ex.planned ? "ok" : ""}" onclick="toggleExamPlanned('${ex.id}')" title="Attiva/Disattiva Pianificato">
             ${ex.planned ? "✓ Vado" : "Opzionale"}
           </button>
+          <button class="mini-btn" onclick="duplicateExam('${ex.id}')" title="Duplica prova">📋</button>
           <button class="mini-btn" onclick="editExam('${ex.id}')">Modifica</button>
           <button class="mini-btn del" onclick="deleteExam('${ex.id}')">✕</button>
         </div>
@@ -1451,6 +1486,21 @@ function deleteSubject(id) {
   renderAll();
 }
 
+function duplicateExam(id) {
+  const ex = state.exams.find(x => x.id === id);
+  if (!ex) return;
+  const copy = {
+    ...structuredClone(ex),
+    id: uid("ex"),
+    result: ""
+  };
+  state.exams.push(copy);
+  saveState();
+  renderAll();
+  editExam(copy.id);
+  document.getElementById("card-manage-exams").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 function editExam(id) {
   const ex = state.exams.find(x => x.id === id);
   if (!ex) return;
@@ -1461,6 +1511,7 @@ function editExam(id) {
     labelSelect.add(new Option(ex.label, ex.label));
   }
   labelSelect.value = ex.label;
+  document.getElementById("exam-module").value = ex.module || "";
   document.getElementById("exam-weight").value = ex.weight || "";
   document.getElementById("exam-mode").value = ex.mode || "scritto_orale";
   syncExamFormVisibility();
@@ -1478,6 +1529,7 @@ function resetExamForm() {
   document.getElementById("form-exam").reset();
   document.getElementById("exam-edit-id").value = "";
   document.getElementById("exam-label").value = "1° Appello";
+  document.getElementById("exam-module").value = "";
   document.getElementById("exam-mode").value = "scritto_orale";
   syncExamFormVisibility();
   document.getElementById("exam-planned").checked = true;
@@ -1522,7 +1574,7 @@ function deleteTopic(id) {
 function exportJson() {
   const payload = JSON.stringify({
     app: "Exam Hub",
-    version: 5,
+    version: 6,
     subjects: state.subjects,
     exams: state.exams,
     topics: state.topics
